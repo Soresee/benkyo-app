@@ -291,6 +291,7 @@ function finishAnswer(q, ok) {
 }
 
 function result() {
+  if (SES.reading && SES.reading.impression == null) return showImpression();
   const n = SES.qs.length, ok = SES.ok, pct = Math.round((ok / n) * 100);
   DB.log.push({ t: Date.now(), title: SES.title, n, ok, sec: Math.round((Date.now() - SES.start) / 1000) });
   if (pct === 100) DB.points += 30;
@@ -409,6 +410,6 @@ function settings() {
 }
 
 // ---------- 起動 ----------
-const APP_VERSION = "1.3";
+const APP_VERSION = "1.4";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 if (typeof window !== "undefined") window.addEventListener("load", () => { home(); loadReadings().then(() => { if (SCREEN === "home") home(); }); });

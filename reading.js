@@ -34,25 +34,38 @@ function showReading(id) {
       <p class="note">${navigator.onLine ? "読み終わったら、このアプリにもどってきてね。" : "✈️ オフラインです。Safariのリーディングリストに保存してあれば読めます。"}</p>
     </div>
     <div class="card">
-      <h3>② 感想を書こう</h3>
-      <div class="prompts">${(r.prompts || []).map((p) => `<div class="prompt">💬 ${rb(p)}</div>`).join("")}</div>
-      <textarea class="imp2" placeholder="思ったことを自由に書いてね（3行くらいでOK）"></textarea>
-      <div class="cnt"></div>
-      <button class="big tosq" disabled>③ 読解クイズへ →</button>
+      <p class="note">読み終わったら、まず読解クイズ。そのあと感想を書こう。</p>
+      <button class="big tosq">② 読解クイズへ →</button>
     </div>`;
   $(".back").onclick = home;
-  const ta = $(".imp2"), btn = $(".tosq");
-  const draftKey = "benkyo_draft_" + id;
-  ta.value = localStorage.getItem(draftKey) || "";
-  const upd = () => { const n = ta.value.trim().length; $(".cnt").textContent = n + "文字" + (n < 30 ? "（30文字以上で次へ進めるよ）" : " 👍"); btn.disabled = n < 30; localStorage.setItem(draftKey, ta.value); };
-  ta.oninput = upd; upd();
-  btn.onclick = () => {
-    const impression = ta.value.trim();
+  $(".tosq").onclick = () => {
     const qs = (r.quiz || []).map(([q, c, e], i) => ({ id: "read:" + id + ":" + i, s: "read", u: "quiz", q, answer: c[0], choices: shuffle(c), exp: e }));
-    SES = { qs, i: 0, ok: 0, title: "読解：" + r.title, wrong: [], start: Date.now(), reading: { id, impression } };
+    SES = { qs, i: 0, ok: 0, title: "読解：" + r.title, wrong: [], start: Date.now(), reading: { id, impression: null } };
     SCREEN = "quiz";
     qs.length ? showQ() : result();
   };
+}
+
+// クイズのあとに感想を書く画面
+function showImpression() {
+  const id = SES.reading.id, r = READINGS.find((x) => x.id === id) || {};
+  SCREEN = "quiz";
+  app().innerHTML = `
+    <div class="card">
+      <div class="tag" style="background:#8b5cf6">📖 ${esc(r.title || "")}</div>
+      <p class="note">読解クイズ ${SES.ok} / ${SES.qs.length} 問正解！最後に感想を書こう。</p>
+      <h3>③ 感想を書こう</h3>
+      <div class="prompts">${(r.prompts || []).map((p) => `<div class="prompt">💬 ${rb(p)}</div>`).join("")}</div>
+      <textarea class="imp2" placeholder="思ったことを自由に書いてね（3行くらいでOK）"></textarea>
+      <div class="cnt"></div>
+      <button class="big tosq" disabled>書けた！ →</button>
+    </div>`;
+  const ta = $(".imp2"), btn = $(".tosq");
+  const draftKey = "benkyo_draft_" + id;
+  ta.value = localStorage.getItem(draftKey) || "";
+  const upd = () => { const n = ta.value.trim().length; $(".cnt").textContent = n + "文字" + (n < 30 ? "（30文字以上で完了できるよ）" : " 👍"); btn.disabled = n < 30; localStorage.setItem(draftKey, ta.value); };
+  ta.oninput = upd; upd();
+  btn.onclick = () => { SES.reading.impression = ta.value.trim(); result(); };
 }
 
 // 読書の結果を保存（result() から呼ばれる）
