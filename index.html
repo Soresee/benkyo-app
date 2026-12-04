@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="べんきょう">
+<meta name="theme-color" content="#6366f1">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>べんきょうアプリ</title>
+<style>
+  :root { --bg:#f5f3ff; --ink:#1f2937; --sub:#6b7280; --card:#fff; --pri:#6366f1; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif; }
+  #app { max-width:720px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 32px); }
+  h2 { font-size:22px; margin:20px 4px 12px; }
+  h3 { font-size:17px; margin:0 0 10px; }
+  button { font:inherit; color:inherit; border:0; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  .top { display:flex; gap:10px; }
+  .stat { flex:1; background:var(--card); border-radius:16px; padding:12px 8px; text-align:center; box-shadow:0 2px 8px #0000000d; }
+  .stat span { font-size:22px; display:block; }
+  .stat b { font-size:24px; display:block; }
+  .stat small { color:var(--sub); font-size:12px; }
+  .eiken { margin-top:12px; background:linear-gradient(90deg,#e85d75,#f59e0b); color:#fff; border-radius:14px; padding:12px; text-align:center; font-size:18px; }
+  .eiken b { font-size:28px; margin:0 4px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .subj, .unit { background:var(--card); border-radius:18px; padding:18px 12px; display:flex; flex-direction:column; align-items:center; gap:6px;
+    border-bottom:5px solid var(--c); box-shadow:0 2px 8px #0000000d; font-size:17px; font-weight:600; min-height:110px; justify-content:center; }
+  .unit { min-height:80px; }
+  .subj .ic { font-size:36px; }
+  .subj small, .unit small { color:var(--sub); font-weight:400; font-size:13px; }
+  .big { display:block; width:100%; margin-top:14px; padding:16px; border-radius:16px; background:var(--pri); color:#fff; font-size:18px; font-weight:700; box-shadow:0 3px 0 #0000001f; }
+  .big:active:not(:disabled) { transform:translateY(2px); box-shadow:none; }
+  .mix { background:linear-gradient(90deg,#6366f1,#8b5cf6); }
+  .review { background:#ef4444; }
+  .ghostbtn { background:#e5e7eb; color:var(--ink); }
+  .links { display:flex; gap:10px; margin-top:18px; }
+  .links button { flex:1; background:var(--card); border-radius:14px; padding:14px 6px; font-size:15px; }
+  .back { background:none; font-size:16px; color:var(--pri); padding:6px 0; }
+  .prog { height:10px; background:#e5e7eb; border-radius:99px; overflow:hidden; }
+  .prog div { height:100%; background:linear-gradient(90deg,#10b981,#3b82f6); transition:width .3s; }
+  .qhead { display:flex; justify-content:space-between; align-items:center; margin:10px 2px; color:var(--sub); font-size:15px; }
+  .quit { background:#e5e7eb; width:34px; height:34px; border-radius:50%; font-size:16px; }
+  .card { background:var(--card); border-radius:20px; padding:20px; box-shadow:0 2px 12px #0000000f; margin-top:12px; }
+  .tag { display:inline-block; color:#fff; border-radius:99px; padding:3px 12px; font-size:13px; margin-bottom:10px; }
+  .q { font-size:22px; line-height:1.6; font-weight:600; margin-bottom:16px; word-break:break-word; }
+  .q small { font-size:14px; color:var(--sub); font-weight:400; }
+  .spk { background:#eef2ff; border-radius:10px; padding:2px 10px; font-size:20px; }
+  .choices { display:grid; gap:10px; }
+  .ch { text-align:left; background:#f9fafb; border:2px solid #e5e7eb; border-radius:14px; padding:14px 16px; font-size:19px; }
+  .ch:disabled { opacity:1; color:var(--sub); }
+  .ch.right, .ch.wrong { color:var(--ink); font-weight:700; }
+  .ch.right { background:#d1fae5; border-color:#10b981; }
+  .ch.wrong { background:#fee2e2; border-color:#ef4444; }
+  .fb:empty { display:none; }
+  .fb { margin-top:16px; border-radius:14px; padding:14px; }
+  .fb.good { background:#ecfdf5; } .fb.bad { background:#fef2f2; }
+  .res { font-size:22px; font-weight:700; }
+  .res small { color:#f59e0b; font-size:16px; }
+  .correct { margin-top:6px; font-size:18px; }
+  .exp { margin-top:8px; line-height:1.6; font-size:16px; }
+  .spk2 { margin-top:10px; background:#eef2ff; border-radius:10px; padding:8px 14px; font-size:15px; }
+  .ans-row { min-height:58px; border-bottom:2px dashed #c7d2fe; padding:6px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .ph { color:#9ca3af; font-size:14px; }
+  .tiles { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .tile { background:#eef2ff; border:2px solid #c7d2fe; border-radius:12px; padding:10px 14px; font-size:19px; }
+  .tile.on { background:#6366f1; color:#fff; border-color:#6366f1; }
+  .tile.ghost { opacity:.25; }
+  .tile:disabled { opacity:1; }
+  .result { text-align:center; }
+  .score { font-size:64px; font-weight:800; color:var(--pri); }
+  .score small { font-size:28px; color:var(--sub); }
+  .msg { font-size:18px; margin:6px 0 16px; }
+  .wl { text-align:left; padding-left:20px; line-height:1.6; }
+  .wl li { margin-bottom:8px; }
+  .rep { width:100%; border-collapse:collapse; font-size:14px; }
+  .rep td { padding:6px 4px; }
+  .rep .bar { width:40%; } .rep .bar div { height:12px; border-radius:6px; }
+  .rep .num { text-align:right; white-space:nowrap; } .rep small { color:var(--sub); }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+  .weak { padding-left:22px; line-height:1.7; font-size:14px; } .weak small { color:var(--sub); }
+  .note { color:var(--sub); font-size:14px; line-height:1.6; }
+  input[type=date] { font:inherit; font-size:18px; padding:10px; border-radius:10px; border:1px solid #d1d5db; width:100%; }
+  textarea { width:100%; height:80px; margin-top:12px; border-radius:10px; border:1px solid #d1d5db; padding:10px; font-size:13px; }
+  .msgbox { margin-top:8px; color:var(--pri); font-weight:600; }
+  @media (min-width:640px) { .grid { grid-template-columns:1fr 1fr; } .q { font-size:24px; } }
+</style>
+</head>
+<body>
+<div id="app"><p style="text-align:center;margin-top:40vh">読みこみ中…</p></div>
+<script src="data.js"></script>
+<script src="gen.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
