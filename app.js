@@ -21,7 +21,7 @@ let _view = null;
 function V() {
   if (_view) return _view;
   const all = [DB, ...Object.values(OTHERS)];
-  const v = { stats: {}, days: {}, points: 0, log: [], eikenDate: "", eikenAt: -1 };
+  const v = { stats: {}, days: {}, points: 0, log: [], eikenDate: "", eikenAt: -1, reading: {} };
   for (const d of all) {
     for (const [id, st] of Object.entries(d.stats || {})) {
       const m = v.stats[id];
@@ -31,6 +31,7 @@ function V() {
     for (const [k, n] of Object.entries(d.days || {})) v.days[k] = (v.days[k] || 0) + n;
     v.points += d.points || 0;
     v.log.push(...(d.log || []));
+    for (const [id, r] of Object.entries(d.reading || {})) if (!v.reading[id] || r.t > v.reading[id].t) v.reading[id] = r;
     if ((d.eikenAt || 0) > v.eikenAt && d.eikenDate !== undefined) { v.eikenAt = d.eikenAt || 0; v.eikenDate = d.eikenDate || ""; }
   }
   v.log.sort((a, b) => a.t - b.t);
@@ -149,6 +150,7 @@ function home() {
     </header>
     ${eiken}
     ${window.Sync ? Sync.chip() : ""}
+    ${readingCard()}
     <h2>どれをやる？</h2>
     <div class="grid">
       ${Object.entries(SUBJECTS).map(([k, s]) => `
@@ -164,6 +166,7 @@ function home() {
       <button data-go="settings">⚙️ 設定・記録の引き継ぎ</button>
     </nav>`;
   app().querySelectorAll("[data-subj]").forEach((b) => b.onclick = () => unitMenu(b.dataset.subj));
+  const rb = $("[data-read]"); if (rb) rb.onclick = () => showReading(rb.dataset.read);
   $("[data-mix]").onclick = () => startSession(() => true, "ミックス");
   $("[data-review]").onclick = () => startSession(() => true, "やり直し", true);
   app().querySelectorAll("[data-go]").forEach((b) => b.onclick = () => (b.dataset.go === "report" ? report() : settings()));
@@ -211,8 +214,8 @@ function progressBar() {
 
 function showQ() {
   const q = SES.qs[SES.i];
-  const S = SUBJECTS[q.s];
-  const tag = `<div class="tag" style="background:${S.color}">${S.short}・${UNITS[q.s][q.u]}</div>`;
+  const S = SUBJECTS[q.s] || { short: "読書", color: "#8b5cf6" };
+  const tag = `<div class="tag" style="background:${S.color}">${S.short}・${(UNITS[q.s] || { quiz: "読解クイズ" })[q.u]}</div>`;
   if (q.type === "order") return showOrder(q, tag);
   if (isInputQ(q)) return showInput(q, tag);
   app().innerHTML = `${progressBar()}
@@ -288,6 +291,7 @@ function result() {
   const n = SES.qs.length, ok = SES.ok, pct = Math.round((ok / n) * 100);
   DB.log.push({ t: Date.now(), title: SES.title, n, ok, sec: Math.round((Date.now() - SES.start) / 1000) });
   if (pct === 100) DB.points += 30;
+  if (SES.reading) saveReadingResult(SES);
   save();
   const msg = pct === 100 ? "🎉 全問正解！ボーナス +30" : pct >= 80 ? "😄 よくできました！" : pct >= 50 ? "🙂 いい感じ！まちがえた所を見直そう" : "💪 まちがえた問題は「やり直し」で復習できるよ";
   app().innerHTML = `
@@ -295,11 +299,11 @@ function result() {
       <div class="score">${ok} <small>/ ${n}</small></div>
       <div class="msg">${msg}</div>
       ${SES.wrong.length ? `<h3>まちがえた問題</h3><ul class="wl">${SES.wrong.map((q) => `<li>${esc(q.q).replace(/\n/g, " ")}<br><b>→ ${esc(q.answer)}</b></li>`).join("")}</ul>` : ""}
-      <button class="big again">もう10問やる</button>
+      ${SES.reading ? `<div class="msg">📖 読書おつかれさま！ +30ポイント</div>` : `<button class="big again">もう10問やる</button>`}
       <button class="big ghostbtn home">ホームへ</button>
     </div>`;
   const last = SES;
-  $(".again").onclick = () => startSession(sessFilterFromTitle(last), last.title);
+  if ($(".again")) $(".again").onclick = () => startSession(sessFilterFromTitle(last), last.title);
   $(".home").onclick = home;
 }
 function sessFilterFromTitle(last) {
@@ -328,7 +332,7 @@ function report() {
       rows.push({ s, S, name, c, w, p: c + w ? Math.round((c / (c + w)) * 100) : null });
     }
   }
-  const weak = Object.entries(V().stats).filter(([, st]) => st.w > 0).sort((a, b) => (b[1].w - b[1].c * 0.5) - (a[1].w - a[1].c * 0.5)).slice(0, 15);
+  const weak = Object.entries(V().stats).filter(([id, st]) => st.w > 0 && !id.startsWith("read:")).sort((a, b) => (b[1].w - b[1].c * 0.5) - (a[1].w - a[1].c * 0.5)).slice(0, 15);
   const nameOf = (id) => {
     const [s, u, ...rest] = id.split(":");
     const S = SUBJECTS[s]; if (!S) return id;
@@ -353,6 +357,10 @@ function report() {
     <div class="card">
       <h3>苦手な問題 TOP15</h3>
       ${weak.length ? `<ol class="weak">${weak.map(([id, st]) => `<li>${esc(nameOf(id))} <small>×${st.w} ⭕${st.c}</small></li>`).join("")}</ol>` : "<p>まだありません</p>"}
+    </div>
+    <div class="card">
+      <h3>📖 読書の感想</h3>
+      ${readingReport()}
     </div>
     <div class="card">
       <h3>✏️ 最近の途中式</h3>
@@ -398,6 +406,6 @@ function settings() {
 }
 
 // ---------- 起動 ----------
-const APP_VERSION = "1.1";
+const APP_VERSION = "1.2";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-if (typeof window !== "undefined") window.addEventListener("load", home);
+if (typeof window !== "undefined") window.addEventListener("load", () => { home(); loadReadings().then(() => { if (SCREEN === "home") home(); }); });
