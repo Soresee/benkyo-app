@@ -30,6 +30,7 @@ function showReading(id) {
       <div class="q">${rb(r.title_ruby || r.title)}</div>
       ${r.note ? `<p class="note">${rb(r.note)}</p>` : ""}
       <a class="big readlink" href="${esc(r.url)}" target="_blank" rel="noopener">① 記事を開いて読む ↗</a>
+      ${(r.words || []).length ? `<details class="words"><summary>📝 むずかしい言葉リスト（わからない言葉は読みとばさずにここを見よう）</summary><ul>${r.words.map(([w, y, m]) => `<li><b><ruby>${esc(w)}<rt>${esc(y)}</rt></ruby></b>：${esc(m)}</li>`).join("")}</ul></details>` : ""}
       <p class="note">${navigator.onLine ? "読み終わったら、このアプリにもどってきてね。" : "✈️ オフラインです。Safariのリーディングリストに保存してあれば読めます。"}</p>
     </div>
     <div class="card">
