@@ -9,7 +9,33 @@ function load() {
 }
 function blank() { return { stats: {}, log: [], points: 0, days: {}, eikenDate: "", updated: 0 }; }
 let DB = load();
-function save() { DB.updated = Date.now(); localStorage.setItem(KEY, JSON.stringify(DB)); }
+function save() { DB.updated = Date.now(); localStorage.setItem(KEY, JSON.stringify(DB)); _view = null; if (window.Sync) Sync.push(); }
+
+// 他の端末の記録（同期で届いたもの）
+let OTHERS = {};
+try { OTHERS = JSON.parse(localStorage.getItem(KEY + "_others")) || {}; } catch {}
+function setOthers(o) { OTHERS = o; localStorage.setItem(KEY + "_others", JSON.stringify(o)); _view = null; }
+
+// 自分＋他の端末の記録を合わせたもの（表示や出題に使う）
+let _view = null;
+function V() {
+  if (_view) return _view;
+  const all = [DB, ...Object.values(OTHERS)];
+  const v = { stats: {}, days: {}, points: 0, log: [], eikenDate: "", eikenAt: -1 };
+  for (const d of all) {
+    for (const [id, st] of Object.entries(d.stats || {})) {
+      const m = v.stats[id];
+      if (!m) v.stats[id] = { ...st };
+      else { m.c += st.c; m.w += st.w; if (st.last > m.last) { m.last = st.last; m.lastOk = st.lastOk; } }
+    }
+    for (const [k, n] of Object.entries(d.days || {})) v.days[k] = (v.days[k] || 0) + n;
+    v.points += d.points || 0;
+    v.log.push(...(d.log || []));
+    if ((d.eikenAt || 0) > v.eikenAt && d.eikenDate !== undefined) { v.eikenAt = d.eikenAt || 0; v.eikenDate = d.eikenDate || ""; }
+  }
+  v.log.sort((a, b) => a.t - b.t);
+  return (_view = v);
+}
 const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 
 function record(q, ok) {
@@ -22,10 +48,10 @@ function record(q, ok) {
 }
 function streakDays() {
   let n = 0; const d = new Date();
-  if (!DB.days[today()]) d.setDate(d.getDate() - 1);
+  if (!V().days[today()]) d.setDate(d.getDate() - 1);
   for (;;) {
     const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    if (!DB.days[k]) break; n++; d.setDate(d.getDate() - 1);
+    if (!V().days[k]) break; n++; d.setDate(d.getDate() - 1);
   }
   return n;
 }
@@ -62,7 +88,7 @@ const BANK = buildBank();
 
 // 苦手なものほど出やすくする
 function weight(item) {
-  const st = DB.stats[item.id];
+  const st = V().stats[item.id];
   if (!st) return 3;                       // まだやっていない
   let w = 1 + st.w * 2 - st.c * 0.5;
   if (!st.lastOk) w += 4;                  // 前回まちがえた
@@ -72,7 +98,7 @@ function weight(item) {
 }
 function pickSession(filter, n, reviewOnly) {
   let pool = BANK.filter(filter);
-  if (reviewOnly) pool = pool.filter((it) => DB.stats[it.id] && !DB.stats[it.id].lastOk);
+  if (reviewOnly) pool = pool.filter((it) => V().stats[it.id] && !V().stats[it.id].lastOk);
   const out = [];
   while (out.length < n && pool.length) {
     const tot = pool.reduce((a, it) => a + weight(it), 0);
@@ -80,8 +106,8 @@ function pickSession(filter, n, reviewOnly) {
     for (; i < pool.length; i++) { r -= weight(pool[i]); if (r <= 0) break; }
     const it = pool[Math.min(i, pool.length - 1)];
     if (!it.gen) pool = pool.filter((p) => p !== it);
-    // 同じ計算問題は2回まで
-    if (it.gen && out.filter((o) => o.id === it.id).length >= 2) { pool = pool.filter((p) => p.id !== it.id); continue; }
+    // 同じ計算問題は4回まで
+    if (it.gen && out.filter((o) => o.id === it.id).length >= 4) { pool = pool.filter((p) => p.id !== it.id); continue; }
     const made = it.make();
     out.push(Object.assign({ id: it.id, s: it.s, u: it.u }, made, made.choices ? { answer: made.choices[0], choices: shuffle(made.choices) } : {}));
   }
@@ -103,21 +129,26 @@ function speak(text) {
   speechSynthesis.speak(u);
 }
 
+let SCREEN = "home";
+function onRemoteUpdate() { if (SCREEN === "home") home(); else if (SCREEN === "report") report(); }
+
 function home() {
-  const todayN = DB.days[today()] || 0;
-  const review = BANK.filter((it) => DB.stats[it.id] && !DB.stats[it.id].lastOk).length;
+  SCREEN = "home";
+  const todayN = V().days[today()] || 0;
+  const review = BANK.filter((it) => V().stats[it.id] && !V().stats[it.id].lastOk).length;
   let eiken = "";
-  if (DB.eikenDate) {
-    const left = Math.ceil((new Date(DB.eikenDate + "T00:00") - new Date(today() + "T00:00")) / 864e5);
+  if (V().eikenDate) {
+    const left = Math.ceil((new Date(V().eikenDate + "T00:00") - new Date(today() + "T00:00")) / 864e5);
     if (left >= 0) eiken = `<div class="eiken">英検まで あと <b>${left}</b> 日</div>`;
   }
   app().innerHTML = `
     <header class="top">
-      <div class="stat"><span>⭐</span><b>${DB.points}</b><small>ポイント</small></div>
+      <div class="stat"><span>⭐</span><b>${V().points}</b><small>ポイント</small></div>
       <div class="stat"><span>🔥</span><b>${streakDays()}</b><small>日れんぞく</small></div>
       <div class="stat"><span>✏️</span><b>${todayN}</b><small>今日の問題</small></div>
     </header>
     ${eiken}
+    ${window.Sync ? Sync.chip() : ""}
     <h2>どれをやる？</h2>
     <div class="grid">
       ${Object.entries(SUBJECTS).map(([k, s]) => `
@@ -141,11 +172,12 @@ function home() {
 function accuracy(filter) {
   let c = 0, w = 0;
   const seen = new Set();
-  BANK.filter(filter).forEach((it) => { if (seen.has(it.id)) return; seen.add(it.id); const s = DB.stats[it.id]; if (s) { c += s.c; w += s.w; } });
+  BANK.filter(filter).forEach((it) => { if (seen.has(it.id)) return; seen.add(it.id); const s = V().stats[it.id]; if (s) { c += s.c; w += s.w; } });
   return c + w ? `正答率 ${Math.round((c / (c + w)) * 100)}%` : "まだやっていない";
 }
 
 function unitMenu(s) {
+  SCREEN = "unit";
   const S = SUBJECTS[s];
   app().innerHTML = `
     <button class="back">← もどる</button>
@@ -165,6 +197,7 @@ function unitMenu(s) {
 // ---------- 出題 ----------
 let SES = null;
 function startSession(filter, title, reviewOnly) {
+  SCREEN = "quiz";
   const qs = pickSession(filter, SESSION_LEN, reviewOnly);
   if (!qs.length) { alertBox("問題がありません"); return; }
   SES = { qs, i: 0, ok: 0, title, wrong: [], start: Date.now() };
@@ -181,6 +214,7 @@ function showQ() {
   const S = SUBJECTS[q.s];
   const tag = `<div class="tag" style="background:${S.color}">${S.short}・${UNITS[q.s][q.u]}</div>`;
   if (q.type === "order") return showOrder(q, tag);
+  if (isInputQ(q)) return showInput(q, tag);
   app().innerHTML = `${progressBar()}
     <div class="card">${tag}
       <div class="q">${esc(q.q).replace(/\n/g, "<br>")}${q.u === "vocab" ? ` <button class="spk">🔊</button>` : ""}</div>
@@ -285,15 +319,16 @@ function alertBox(msg) { try { window.alert(msg); } catch {} }
 
 // ---------- 記録 ----------
 function report() {
+  SCREEN = "report";
   const rows = [];
   for (const [s, S] of Object.entries(SUBJECTS)) {
     for (const [u, name] of Object.entries(UNITS[s])) {
       let c = 0, w = 0; const seen = new Set();
-      BANK.forEach((it) => { if (it.s !== s || it.u !== u || seen.has(it.id)) return; seen.add(it.id); const st = DB.stats[it.id]; if (st) { c += st.c; w += st.w; } });
+      BANK.forEach((it) => { if (it.s !== s || it.u !== u || seen.has(it.id)) return; seen.add(it.id); const st = V().stats[it.id]; if (st) { c += st.c; w += st.w; } });
       rows.push({ s, S, name, c, w, p: c + w ? Math.round((c / (c + w)) * 100) : null });
     }
   }
-  const weak = Object.entries(DB.stats).filter(([, st]) => st.w > 0).sort((a, b) => (b[1].w - b[1].c * 0.5) - (a[1].w - a[1].c * 0.5)).slice(0, 15);
+  const weak = Object.entries(V().stats).filter(([, st]) => st.w > 0).sort((a, b) => (b[1].w - b[1].c * 0.5) - (a[1].w - a[1].c * 0.5)).slice(0, 15);
   const nameOf = (id) => {
     const [s, u, ...rest] = id.split(":");
     const S = SUBJECTS[s]; if (!S) return id;
@@ -304,7 +339,8 @@ function report() {
     else label += "（計算）";
     return S.short + "・" + label;
   };
-  const days = Object.entries(DB.days).sort().slice(-14);
+  const days = Object.entries(V().days).sort().slice(-14);
+  setTimeout(renderScratchList, 0);
   app().innerHTML = `
     <button class="back">← もどる</button>
     <h2>📊 記録</h2>
@@ -319,64 +355,49 @@ function report() {
       ${weak.length ? `<ol class="weak">${weak.map(([id, st]) => `<li>${esc(nameOf(id))} <small>×${st.w} ⭕${st.c}</small></li>`).join("")}</ol>` : "<p>まだありません</p>"}
     </div>
     <div class="card">
+      <h3>✏️ 最近の途中式</h3>
+      <div id="scrlist"><p class="note">読みこみ中…</p></div>
+    </div>
+    <div class="card">
       <h3>最近の勉強（日ごとの問題数）</h3>
       ${days.length ? `<table class="rep">${days.map(([d, n]) => `<tr><td>${d}</td><td class="bar"><div style="width:${Math.min(100, n)}%;background:#3b82f6"></div></td><td class="num">${n}問</td></tr>`).join("")}</table>` : "<p>まだありません</p>"}
     </div>`;
   $(".back").onclick = home;
 }
 
+async function renderScratchList() {
+  let list = loadScratch();
+  if (window.Sync && Sync.fetchScratch) { try { list = list.concat(await Sync.fetchScratch()); } catch {} }
+  const el = document.querySelector("#scrlist"); if (!el) return;
+  list.sort((a, b) => b.t - a.t);
+  el.innerHTML = list.length ? list.slice(0, 20).map((s) => `
+    <div class="scritem ${s.ok ? "ok" : "ng"}">
+      <div class="scrq">${s.ok ? "⭕" : "❌"} ${esc(s.q)}<br><small>答え：${esc(s.ans)}　入力：${esc(s.mine)}　${new Date(s.t).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}${s.dev ? "（" + esc(s.dev) + "）" : ""}</small></div>
+      <img src="${s.img}" alt="">
+    </div>`).join("") : `<p class="note">まだありません。数学の計算問題で計算スペースに書くと、ここに残ります。</p>`;
+}
+
 // ---------- 設定・引き継ぎ ----------
 function settings() {
+  SCREEN = "settings";
   app().innerHTML = `
     <button class="back">← もどる</button>
     <h2>⚙️ 設定</h2>
     <div class="card">
       <h3>英検の試験日</h3>
-      <input type="date" class="eik" value="${DB.eikenDate || ""}">
+      <input type="date" class="eik" value="${V().eikenDate || ""}">
       <p class="note">ホーム画面に「あと何日」が出ます。</p>
     </div>
-    <div class="card">
-      <h3>記録の引き継ぎ</h3>
-      <p class="note">ほかの端末（iPhoneなど）に記録を移すときに使います。<br>①「記録をコピー」→ メッセージやメモで送る → ②移したい端末で貼りつけて「読み込む」</p>
-      <button class="big exp">📋 記録をコピー</button>
-      <textarea class="imp" placeholder="ここにコピーした記録を貼りつけ"></textarea>
-      <button class="big ghostbtn impbtn">📥 読み込む（今の記録と合わせる）</button>
-      <div class="msgbox"></div>
-    </div>
+    <div class="card" id="acct"></div>
     <div class="card">
       <p class="note">アプリ版 ${APP_VERSION}・問題数 ${new Set(BANK.map((b) => b.id)).size}種類（計算問題は毎回ちがう数字）</p>
     </div>`;
   $(".back").onclick = home;
-  $(".eik").onchange = (e) => { DB.eikenDate = e.target.value; save(); };
-  $(".exp").onclick = async () => {
-    const code = "BK1:" + btoa(unescape(encodeURIComponent(JSON.stringify(DB))));
-    try { await navigator.clipboard.writeText(code); $(".msgbox").textContent = "コピーしました！"; }
-    catch { $(".imp").value = code; $(".imp").select(); $(".msgbox").textContent = "下の欄の文字を全部選んでコピーしてください"; }
-  };
-  $(".impbtn").onclick = () => {
-    try {
-      const raw = $(".imp").value.trim();
-      const other = JSON.parse(decodeURIComponent(escape(atob(raw.replace(/^BK1:/, "")))));
-      mergeDB(other); save();
-      $(".msgbox").textContent = "読み込みました！";
-    } catch { $(".msgbox").textContent = "読み込めませんでした。コピーした文字を全部貼りつけたか確認してください。"; }
-  };
-}
-function mergeDB(o) {
-  for (const [id, st] of Object.entries(o.stats || {})) {
-    const m = DB.stats[id];
-    if (!m) DB.stats[id] = st;
-    else { DB.stats[id] = { c: Math.max(m.c, st.c), w: Math.max(m.w, st.w), last: Math.max(m.last, st.last), lastOk: m.last >= st.last ? m.lastOk : st.lastOk }; }
-  }
-  for (const [d, n] of Object.entries(o.days || {})) DB.days[d] = Math.max(DB.days[d] || 0, n);
-  const seen = new Set(DB.log.map((l) => l.t));
-  for (const l of o.log || []) if (!seen.has(l.t)) DB.log.push(l);
-  DB.log.sort((a, b) => a.t - b.t);
-  DB.points = Math.max(DB.points, o.points || 0);
-  if (!DB.eikenDate && o.eikenDate) DB.eikenDate = o.eikenDate;
+  $(".eik").onchange = (e) => { DB.eikenDate = e.target.value; DB.eikenAt = Date.now(); save(); };
+  if (window.Sync) Sync.renderAccount($("#acct"));
 }
 
 // ---------- 起動 ----------
-const APP_VERSION = "1.0";
+const APP_VERSION = "1.1";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 if (typeof window !== "undefined") window.addEventListener("load", home);
