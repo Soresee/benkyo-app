@@ -27,14 +27,14 @@ function showReading(id) {
     <button class="back">← もどる</button>
     <div class="card">
       <div class="tag" style="background:#8b5cf6">📖 今日の読書</div>
-      <div class="q">${esc(r.title)}</div>
-      ${r.note ? `<p class="note">${esc(r.note)}</p>` : ""}
+      <div class="q">${rb(r.title_ruby || r.title)}</div>
+      ${r.note ? `<p class="note">${rb(r.note)}</p>` : ""}
       <a class="big readlink" href="${esc(r.url)}" target="_blank" rel="noopener">① 記事を開いて読む ↗</a>
       <p class="note">${navigator.onLine ? "読み終わったら、このアプリにもどってきてね。" : "✈️ オフラインです。Safariのリーディングリストに保存してあれば読めます。"}</p>
     </div>
     <div class="card">
       <h3>② 感想を書こう</h3>
-      <div class="prompts">${(r.prompts || []).map((p) => `<div class="prompt">💬 ${esc(p)}</div>`).join("")}</div>
+      <div class="prompts">${(r.prompts || []).map((p) => `<div class="prompt">💬 ${rb(p)}</div>`).join("")}</div>
       <textarea class="imp2" placeholder="思ったことを自由に書いてね（3行くらいでOK）"></textarea>
       <div class="cnt"></div>
       <button class="big tosq" disabled>③ 読解クイズへ →</button>

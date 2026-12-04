@@ -119,6 +119,9 @@ function pickSession(filter, n, reviewOnly) {
 const $ = (sel) => document.querySelector(sel);
 const app = () => $("#app");
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// ふりがな：「漢字《かんじ》」→ ルビ表示
+const rb = (s) => esc(s).replace(/([\u4e00-\u9fff\u3005\u30f6]+)《([^》]+)》/g, "<ruby>$1<rt>$2</rt></ruby>");
+const plain = (s) => String(s).replace(/《[^》]+》/g, "");
 
 function speak(text) {
   if (!("speechSynthesis" in window)) return;
@@ -220,8 +223,8 @@ function showQ() {
   if (isInputQ(q)) return showInput(q, tag);
   app().innerHTML = `${progressBar()}
     <div class="card">${tag}
-      <div class="q">${esc(q.q).replace(/\n/g, "<br>")}${q.u === "vocab" ? ` <button class="spk">🔊</button>` : ""}</div>
-      <div class="choices">${q.choices.map((c, i) => `<button class="ch" data-i="${i}">${esc(c)}</button>`).join("")}</div>
+      <div class="q">${rb(q.q).replace(/\n/g, "<br>")}${q.u === "vocab" ? ` <button class="spk">🔊</button>` : ""}</div>
+      <div class="choices">${q.choices.map((c, i) => `<button class="ch" data-i="${i}">${rb(c)}</button>`).join("")}</div>
       <div class="fb"></div>
     </div>`;
   $(".quit").onclick = confirmQuit;
@@ -278,8 +281,8 @@ function finishAnswer(q, ok) {
   fb.className = "fb " + (ok ? "good" : "bad");
   fb.innerHTML = `
     <div class="res">${ok ? "⭕ " + pick(PRAISE) + " <small>+10</small>" : "❌ " + pick(CHEER)}</div>
-    ${ok ? "" : `<div class="correct">こたえ：<b>${esc(q.answer)}</b></div>`}
-    <div class="exp">💡 ${esc(q.exp)}</div>
+    ${ok ? "" : `<div class="correct">こたえ：<b>${rb(q.answer)}</b></div>`}
+    <div class="exp">💡 ${rb(q.exp)}</div>
     ${q.speak && q.s === "eng" ? `<button class="spk2">🔊 発音をきく</button>` : ""}
     <button class="big next">${SES.i + 1 < SES.qs.length ? "次へ →" : "結果を見る"}</button>`;
   const s2 = $(".spk2"); if (s2) s2.onclick = () => speak(q.speak);
@@ -298,7 +301,7 @@ function result() {
     <div class="card result">
       <div class="score">${ok} <small>/ ${n}</small></div>
       <div class="msg">${msg}</div>
-      ${SES.wrong.length ? `<h3>まちがえた問題</h3><ul class="wl">${SES.wrong.map((q) => `<li>${esc(q.q).replace(/\n/g, " ")}<br><b>→ ${esc(q.answer)}</b></li>`).join("")}</ul>` : ""}
+      ${SES.wrong.length ? `<h3>まちがえた問題</h3><ul class="wl">${SES.wrong.map((q) => `<li>${rb(q.q).replace(/\n/g, " ")}<br><b>→ ${rb(q.answer)}</b></li>`).join("")}</ul>` : ""}
       ${SES.reading ? `<div class="msg">📖 読書おつかれさま！ +30ポイント</div>` : `<button class="big again">もう10問やる</button>`}
       <button class="big ghostbtn home">ホームへ</button>
     </div>`;
@@ -406,6 +409,6 @@ function settings() {
 }
 
 // ---------- 起動 ----------
-const APP_VERSION = "1.2";
+const APP_VERSION = "1.3";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 if (typeof window !== "undefined") window.addEventListener("load", () => { home(); loadReadings().then(() => { if (SCREEN === "home") home(); }); });
