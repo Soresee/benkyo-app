@@ -47,6 +47,34 @@ function record(q, ok) {
   if (ok) DB.points += 10;
   save();
 }
+// ---------- 毎日のカレンダー（やらなかった日がわかる） ----------
+const dkey = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+function missedDays(span) {
+  const days = V().days, keys = Object.keys(days).filter((k) => days[k] > 0).sort();
+  if (!keys.length) return { missed: 0, done: 0, since: today() };
+  const start = keys[0]; let missed = 0, done = 0;
+  const d = new Date(); d.setDate(d.getDate() - 1);
+  for (let i = 0; i < span; i++, d.setDate(d.getDate() - 1)) {
+    const k = dkey(d); if (k < start) break;
+    days[k] ? done++ : missed++;
+  }
+  return { missed, done, since: start };
+}
+function calendarHTML() {
+  const days = V().days, keys = Object.keys(days).filter((k) => days[k] > 0).sort();
+  const start = keys[0] || today();
+  const W = ["日", "月", "火", "水", "木", "金", "土"];
+  const cells = [];
+  const d = new Date(); d.setDate(d.getDate() - 13);
+  for (let i = 0; i < 14; i++, d.setDate(d.getDate() + 1)) {
+    const k = dkey(d), n = days[k] || 0, isToday = k === today();
+    const cls = n ? "ok" : isToday ? "today" : k < start ? "pre" : "ng";
+    cells.push(`<div class="cal ${cls}"><small>${d.getMonth() + 1}/${d.getDate()}(${W[d.getDay()]})</small><b>${n ? "✓" : isToday ? "今日" : k < start ? "" : "✕"}</b>${n ? `<small>${n}問</small>` : ""}</div>`);
+  }
+  const m = missedDays(30);
+  return `<div class="calbox"><div class="calhead">📅 この2週間 <span>${keys.length ? `やらなかった日：<b class="${m.missed ? "bad" : ""}">${m.missed}日</b>（最近30日）` : "今日からスタート！"}</span></div><div class="calrow">${cells.join("")}</div></div>`;
+}
+
 function streakDays() {
   let n = 0; const d = new Date();
   if (!V().days[today()]) d.setDate(d.getDate() - 1);
@@ -146,15 +174,18 @@ function home() {
     const left = Math.ceil((new Date(V().eikenDate + "T00:00") - new Date(today() + "T00:00")) / 864e5);
     if (left >= 0) eiken = `<div class="eiken">英検まで あと <b>${left}</b> 日</div>`;
   }
-  app().innerHTML = `
+  app().classList.add("wide");
+  app().innerHTML = `<div class="homegrid"><div class="hl">
     <header class="top">
       <div class="stat"><span>⭐</span><b>${V().points}</b><small>ポイント</small></div>
       <div class="stat"><span>🔥</span><b>${streakDays()}</b><small>日れんぞく</small></div>
       <div class="stat"><span>✏️</span><b>${todayN}</b><small>今日の問題</small></div>
     </header>
     ${eiken}
+    ${calendarHTML()}
     ${window.Sync ? Sync.chip() : ""}
     ${readingCard()}
+    </div><div class="hr">
     <h2>どれをやる？</h2>
     <div class="grid">
       ${Object.entries(SUBJECTS).map(([k, s]) => `
@@ -163,14 +194,17 @@ function home() {
           <small>${accuracy((it) => it.s === k)}</small>
         </button>`).join("")}
     </div>
-    <button class="big mix" data-mix>🎲 ぜんぶミックス（10問）</button>
-    <button class="big review" data-review ${review ? "" : "disabled"}>🔁 まちがえた問題をやり直す（${review}問）</button>
-    <div class="verbar" id="verbar">アプリ版 ${APP_VERSION}（${APP_BUILT} 更新）${UPDATE.latest ? (UPDATE.latest === APP_VERSION ? " ✅ 最新" : "") : ""}</div>
+    <div class="row2">
+      <button class="big mix" data-mix>🎲 ぜんぶミックス（10問）</button>
+      <button class="big review" data-review ${review ? "" : "disabled"}>🔁 やり直し（${review}問）</button>
+    </div>
     ${UPDATE.latest && UPDATE.latest !== APP_VERSION ? `<button class="big updbtn" id="updbtn">🔄 新しい版（${esc(UPDATE.latest)}）があります。タップで更新</button>` : ""}
     <nav class="links">
       <button data-go="report">📊 記録を見る</button>
-      <button data-go="settings">⚙️ 設定・記録の引き継ぎ</button>
-    </nav>`;
+      <button data-go="settings">⚙️ 設定</button>
+    </nav>
+    <div class="verbar" id="verbar">アプリ版 ${APP_VERSION}（${APP_BUILT} 更新）${UPDATE.latest ? (UPDATE.latest === APP_VERSION ? " ✅ 最新" : "") : ""}</div>
+    </div></div>`;
   app().querySelectorAll("[data-subj]").forEach((b) => b.onclick = () => unitMenu(b.dataset.subj));
   const ub = $("#updbtn"); if (ub) ub.onclick = applyUpdate;
   const rb = $("[data-read]"); if (rb) rb.onclick = () => showReading(rb.dataset.read);
@@ -187,6 +221,7 @@ function accuracy(filter) {
 }
 
 function unitMenu(s) {
+  app().classList.remove("wide");
   SCREEN = "unit";
   const S = SUBJECTS[s];
   app().innerHTML = `
@@ -220,6 +255,7 @@ function progressBar() {
 }
 
 function showQ() {
+  app().classList.remove("wide");
   const q = SES.qs[SES.i];
   const S = SUBJECTS[q.s] || { short: "読書", color: "#8b5cf6" };
   const tag = `<div class="tag" style="background:${S.color}">${S.short}・${(UNITS[q.s] || { quiz: "読解クイズ" })[q.u]}</div>`;
@@ -298,6 +334,7 @@ function finishAnswer(q, ok) {
 }
 
 function result() {
+  app().classList.remove("wide");
   if (SES.reading && SES.reading.impression == null) return showImpression();
   const n = SES.qs.length, ok = SES.ok, pct = Math.round((ok / n) * 100);
   DB.log.push({ t: Date.now(), title: SES.title, n, ok, sec: Math.round((Date.now() - SES.start) / 1000) });
@@ -334,6 +371,7 @@ function alertBox(msg) { try { window.alert(msg); } catch {} }
 
 // ---------- 記録 ----------
 function report() {
+  app().classList.remove("wide");
   SCREEN = "report";
   const rows = [];
   for (const [s, S] of Object.entries(SUBJECTS)) {
@@ -398,6 +436,7 @@ async function renderScratchList() {
 
 // ---------- 設定・引き継ぎ ----------
 function settings() {
+  app().classList.remove("wide");
   SCREEN = "settings";
   app().innerHTML = `
     <button class="back">← もどる</button>
@@ -435,7 +474,7 @@ async function applyUpdate() {
 }
 
 // ---------- 起動 ----------
-const APP_VERSION = "1.6";
-const APP_BUILT = "12/6 14:30";
+const APP_VERSION = "1.7";
+const APP_BUILT = "12/6 14:45";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 if (typeof window !== "undefined") window.addEventListener("load", () => { home(); checkUpdate(); loadReadings().then(() => { if (SCREEN === "home") home(); }); });

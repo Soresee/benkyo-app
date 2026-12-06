@@ -21,6 +21,7 @@ function readingCard() {
 }
 
 function showReading(id) {
+  app().classList.remove("wide");
   SCREEN = "reading";
   const r = READINGS.find((x) => x.id === id); if (!r) return home();
   app().innerHTML = `

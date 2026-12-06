@@ -127,6 +127,29 @@
   details.words li { margin:8px 0; line-height:1.8; }
   .verbar { margin-top:16px; text-align:center; font-size:13px; color:var(--sub); }
   .updbtn { background:#10b981; }
+  .row2 { display:flex; gap:10px; } .row2 .big { flex:1; }
+  .calbox { margin-top:12px; background:var(--card); border-radius:16px; padding:12px; box-shadow:0 2px 8px #0000000d; }
+  .calhead { font-size:15px; font-weight:700; display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .calhead span { font-weight:400; font-size:13px; color:var(--sub); } .calhead b.bad { color:#ef4444; font-size:16px; }
+  .calrow { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+  .cal { border-radius:8px; padding:4px 2px; text-align:center; font-size:11px; min-height:48px; display:flex; flex-direction:column; justify-content:center; }
+  .cal small { font-size:9px; color:inherit; opacity:.8; } .cal b { font-size:16px; }
+  .cal.ok { background:#d1fae5; color:#047857; } .cal.ng { background:#fee2e2; color:#b91c1c; }
+  .cal.today { background:#eef2ff; color:#4338ca; border:2px dashed #a5b4fc; } .cal.pre { background:#f3f4f6; color:#9ca3af; }
+  /* iPad 横向き：ホームを1画面に */
+  @media (orientation: landscape) and (min-width: 900px) {
+    #app.wide { max-width:1240px; padding-top:calc(env(safe-area-inset-top) + 10px); }
+    .homegrid { display:grid; grid-template-columns:1fr 1.25fr; gap:20px; align-items:start; }
+    .homegrid h2 { margin:4px 4px 10px; font-size:19px; }
+    .homegrid .grid { grid-template-columns:repeat(3,1fr); gap:10px; }
+    .homegrid .subj { min-height:128px; padding:12px 6px; font-size:16px; gap:4px; }
+    .homegrid .subj .ic { font-size:34px; }
+    .homegrid .big { margin-top:12px; padding:16px; font-size:17px; }
+    .homegrid .stat { padding:8px; } .homegrid .stat b { font-size:22px; } .homegrid .stat span { font-size:18px; }
+    .homegrid .eiken { padding:8px; font-size:16px; } .homegrid .eiken b { font-size:24px; }
+    .homegrid .links { margin-top:10px; } .homegrid .links button { padding:11px 6px; }
+    .homegrid .verbar { margin-top:8px; }
+  }
   @media (min-width:640px) { .grid { grid-template-columns:1fr 1fr; } .q { font-size:24px; } }
 </style>
 </head>

@@ -1,5 +1,5 @@
 // オフラインで動かすための仕組み（一度開くと全部iPadに保存される）
-const CACHE = "benkyo-v1.6b";
+const CACHE = "benkyo-v1.7";
 const FILES = ["./", "index.html", "data.js", "gen.js", "school.js", "math.js", "reading.js", "reading.json", "app.js", "config.js", "sync.js", "vendor/firebase-app-compat.js", "vendor/firebase-auth-compat.js", "vendor/firebase-database-compat.js", "manifest.json", "icon-180.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
