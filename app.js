@@ -165,11 +165,14 @@ function home() {
     </div>
     <button class="big mix" data-mix>🎲 ぜんぶミックス（10問）</button>
     <button class="big review" data-review ${review ? "" : "disabled"}>🔁 まちがえた問題をやり直す（${review}問）</button>
+    <div class="verbar" id="verbar">アプリ版 ${APP_VERSION}（${APP_BUILT} 更新）${UPDATE.latest ? (UPDATE.latest === APP_VERSION ? " ✅ 最新" : "") : ""}</div>
+    ${UPDATE.latest && UPDATE.latest !== APP_VERSION ? `<button class="big updbtn" id="updbtn">🔄 新しい版（${esc(UPDATE.latest)}）があります。タップで更新</button>` : ""}
     <nav class="links">
       <button data-go="report">📊 記録を見る</button>
       <button data-go="settings">⚙️ 設定・記録の引き継ぎ</button>
     </nav>`;
   app().querySelectorAll("[data-subj]").forEach((b) => b.onclick = () => unitMenu(b.dataset.subj));
+  const ub = $("#updbtn"); if (ub) ub.onclick = applyUpdate;
   const rb = $("[data-read]"); if (rb) rb.onclick = () => showReading(rb.dataset.read);
   $("[data-mix]").onclick = () => startSession(() => true, "ミックス");
   $("[data-review]").onclick = () => startSession(() => true, "やり直し", true);
@@ -413,7 +416,26 @@ function settings() {
   if (window.Sync) Sync.renderAccount($("#acct"));
 }
 
+// ---------- 更新の確認 ----------
+const UPDATE = { latest: "" };
+function checkUpdate() {
+  if (!navigator.onLine) return;
+  fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((v) => {
+    UPDATE.latest = v.version; if (SCREEN === "home") home();
+  }).catch(() => {});
+}
+async function applyUpdate() {
+  const b = $("#updbtn"); if (b) { b.disabled = true; b.textContent = "更新中…"; }
+  try {
+    const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    if (reg) await reg.update().catch(() => {});
+  } catch {}
+  location.reload();
+}
+
 // ---------- 起動 ----------
-const APP_VERSION = "1.5";
+const APP_VERSION = "1.6";
+const APP_BUILT = "12/6 14:30";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-if (typeof window !== "undefined") window.addEventListener("load", () => { home(); loadReadings().then(() => { if (SCREEN === "home") home(); }); });
+if (typeof window !== "undefined") window.addEventListener("load", () => { home(); checkUpdate(); loadReadings().then(() => { if (SCREEN === "home") home(); }); });
