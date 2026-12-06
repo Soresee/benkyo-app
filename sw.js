@@ -1,9 +1,9 @@
 // オフラインで動かすための仕組み（一度開くと全部iPadに保存される）
-const CACHE = "benkyo-v1.6";
+const CACHE = "benkyo-v1.6b";
 const FILES = ["./", "index.html", "data.js", "gen.js", "school.js", "math.js", "reading.js", "reading.json", "app.js", "config.js", "sync.js", "vendor/firebase-app-compat.js", "vendor/firebase-auth-compat.js", "vendor/firebase-database-compat.js", "manifest.json", "icon-180.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
@@ -20,7 +20,7 @@ self.addEventListener("fetch", (e) => {
   }
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((hit) => {
-      const net = fetch(e.request).then((res) => {
+      const net = fetch(e.request, { cache: "no-cache" }).then((res) => {
         if (res && res.ok) caches.open(CACHE).then((c) => c.put(e.request, res.clone()));
         return res;
       }).catch(() => hit);
