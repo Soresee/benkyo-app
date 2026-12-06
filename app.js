@@ -182,7 +182,6 @@ function home() {
       <div class="stat"><span>✏️</span><b>${todayN}</b><small>今日の問題</small></div>
     </header>
     ${eiken}
-    ${calendarHTML()}
     ${window.Sync ? Sync.chip() : ""}
     ${readingCard()}
     </div><div class="hr">
@@ -203,8 +202,9 @@ function home() {
       <button data-go="report">📊 記録を見る</button>
       <button data-go="settings">⚙️ 設定</button>
     </nav>
-    <div class="verbar" id="verbar">アプリ版 ${APP_VERSION}（${APP_BUILT} 更新）${UPDATE.latest ? (UPDATE.latest === APP_VERSION ? " ✅ 最新" : "") : ""}</div>
-    </div></div>`;
+    </div></div>
+    ${calendarHTML()}
+    <div class="verbar" id="verbar">アプリ版 ${APP_VERSION}（${APP_BUILT} 更新）${UPDATE.latest ? (UPDATE.latest === APP_VERSION ? " ✅ 最新" : "") : ""}</div>`;
   app().querySelectorAll("[data-subj]").forEach((b) => b.onclick = () => unitMenu(b.dataset.subj));
   const ub = $("#updbtn"); if (ub) ub.onclick = applyUpdate;
   const rb = $("[data-read]"); if (rb) rb.onclick = () => showReading(rb.dataset.read);
@@ -474,7 +474,7 @@ async function applyUpdate() {
 }
 
 // ---------- 起動 ----------
-const APP_VERSION = "1.7";
-const APP_BUILT = "12/6 14:45";
+const APP_VERSION = "1.8";
+const APP_BUILT = "12/6 14:25";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 if (typeof window !== "undefined") window.addEventListener("load", () => { home(); checkUpdate(); loadReadings().then(() => { if (SCREEN === "home") home(); }); });

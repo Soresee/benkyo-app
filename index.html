@@ -128,7 +128,7 @@
   .verbar { margin-top:16px; text-align:center; font-size:13px; color:var(--sub); }
   .updbtn { background:#10b981; }
   .row2 { display:flex; gap:10px; } .row2 .big { flex:1; }
-  .calbox { margin-top:12px; background:var(--card); border-radius:16px; padding:12px; box-shadow:0 2px 8px #0000000d; }
+  .calbox { margin-top:16px; background:var(--card); border-radius:16px; padding:12px; box-shadow:0 2px 8px #0000000d; }
   .calhead { font-size:15px; font-weight:700; display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
   .calhead span { font-weight:400; font-size:13px; color:var(--sub); } .calhead b.bad { color:#ef4444; font-size:16px; }
   .calrow { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
@@ -148,7 +148,11 @@
     .homegrid .stat { padding:8px; } .homegrid .stat b { font-size:22px; } .homegrid .stat span { font-size:18px; }
     .homegrid .eiken { padding:8px; font-size:16px; } .homegrid .eiken b { font-size:24px; }
     .homegrid .links { margin-top:10px; } .homegrid .links button { padding:11px 6px; }
-    .homegrid .verbar { margin-top:8px; }
+    #app.wide .calbox { padding:14px 16px; }
+    #app.wide .calhead { font-size:18px; } #app.wide .calhead span { font-size:16px; } #app.wide .calhead b.bad { font-size:20px; }
+    #app.wide .calrow { grid-template-columns:repeat(14,1fr); gap:6px; }
+    #app.wide .cal { min-height:84px; font-size:14px; border-radius:10px; }
+    #app.wide .cal small { font-size:12px; } #app.wide .cal b { font-size:24px; }
   }
   @media (min-width:640px) { .grid { grid-template-columns:1fr 1fr; } .q { font-size:24px; } }
 </style>
