@@ -83,6 +83,7 @@ function buildBank() {
     bank.push({ id: k, s, u, make: GENS[k], gen: true });
     if (s === "alg" || s === "geo") bank.push({ id: k, s, u, make: GENS[k], gen: true });
   }
+  if (typeof addSchoolBank === "function") addSchoolBank(bank);
   return bank;
 }
 const BANK = buildBank();
@@ -224,11 +225,13 @@ function showQ() {
   app().innerHTML = `${progressBar()}
     <div class="card">${tag}
       <div class="q">${rb(q.q).replace(/\n/g, "<br>")}${q.u === "vocab" ? ` <button class="spk">🔊</button>` : ""}</div>
+      ${GENS[q.id] && (q.s === "alg" || q.s === "geo") ? `<div class="scrbox"></div>` : ""}
       <div class="choices">${q.choices.map((c, i) => `<button class="ch" data-i="${i}">${rb(c)}</button>`).join("")}</div>
       <div class="fb"></div>
     </div>`;
   $(".quit").onclick = confirmQuit;
   const spk = $(".spk"); if (spk) spk.onclick = () => speak(q.speak);
+  if ($(".scrbox")) { const pad = makeScratch($(".scrbox")); SES.pad = pad; } else SES.pad = null;
   app().querySelectorAll(".ch").forEach((b) => b.onclick = () => answer(q, q.choices[b.dataset.i], b));
 }
 
@@ -264,6 +267,7 @@ function showOrder(q, tag) {
 
 function answer(q, chosen, btn) {
   const ok = chosen === q.answer;
+  if (SES.pad && SES.pad.drawn) saveScratch({ t: Date.now(), id: q.id, q: q.q, ans: q.answer, mine: chosen, ok, dev: window.Sync ? Sync.devName : "", img: SES.pad.image() });
   app().querySelectorAll(".ch").forEach((b) => {
     b.disabled = true;
     if (q.choices[b.dataset.i] === q.answer) b.classList.add("right");
@@ -410,6 +414,6 @@ function settings() {
 }
 
 // ---------- 起動 ----------
-const APP_VERSION = "1.4";
+const APP_VERSION = "1.5";
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 if (typeof window !== "undefined") window.addEventListener("load", () => { home(); loadReadings().then(() => { if (SCREEN === "home") home(); }); });

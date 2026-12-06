@@ -2,7 +2,7 @@
 
 // 答え入力にする問題（計算問題）
 function isInputQ(q) {
-  return !!GENS[q.id] && q.id !== "alg:prop:which";
+  return !!GENS[q.id] && !["alg:prop:which", "alg:simul:add", "alg:simul:sub", "alg:eq2:sym", "geo:angle:sides"].includes(q.id);
 }
 
 // "x = −3" / "6π cm²" / "4x − 3" / "11.1%" などを {x, π, c} の形にする
